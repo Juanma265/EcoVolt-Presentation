@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoVolt · Equipo ARGO</title>
+  <style>
+    :root {
+      --bg: #0F172A;
+      --bg-card: rgba(30, 41, 59, 0.72);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #F8FAFC;
+      --text-muted: #94A3B8;
+      --emerald: #10B981;
+      --blue: #38BDF8;
+      --red: #EF4444;
+      --amber: #F59E0B;
+      --font: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Panel interactivo exclusivo de la Diapositiva 8 (índice 7, Simulador en vivo) */
+    .sim-controls-wrapper {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(66px, 9vh, 92px);
+      transform: translateX(-50%);
+      width: min(95vw, 1220px);
+      pointer-events: auto;
+      cursor: default;
+      z-index: 20;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
+    }
+
+    .sim-controls-wrapper.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(8px, 1.1vw, 14px);
+    }
+
+    @media (max-width: 960px) {
+      .sim-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .sim-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .appliance-btn {
+      appearance: none;
+      border: 1.5px solid rgba(148, 163, 184, 0.24);
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      border-radius: 15px;
+      padding: clamp(9px, 1.3vh, 14px) clamp(10px, 1.2vw, 15px);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .appliance-btn:hover {
+      transform: translateY(-2px);
+      border-color: rgba(148, 163, 184, 0.5);
+    }
+
+    .appliance-btn:active {
+      transform: scale(0.98);
+    }
+
+    .appliance-btn.on {
+      border-color: var(--blue);
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.2);
+    }
+
+    .appliance-btn.smart.on {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.14);
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.22);
+    }
+
+    .appliance-btn.auto-cut {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.13);
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.2);
+    }
+
+    .app-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .app-name {
+      font-size: clamp(0.82rem, 1.15vw, 1.02rem);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .app-pill {
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--text-muted);
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .appliance-btn.on .app-pill {
+      background: var(--blue);
+      color: #0F172A;
+    }
+
+    .appliance-btn.smart.on .app-pill {
+      background: var(--emerald);
+      color: #0F172A;
+    }
+
+    .appliance-btn.auto-cut .app-pill {
+      background: var(--amber);
+      color: #0F172A;
+    }
+
+    .app-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: clamp(0.74rem, 0.95vw, 0.86rem);
+      color: var(--text-muted);
+    }
+
+    .app-watts {
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app-tag {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--emerald);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .app-tag.standard {
+      color: var(--text-muted);
+    }
+
+    /* Controles discretos en esquina inferior */
+    .nav-dock {
+      position: fixed;
+      right: clamp(14px, 2.2vw, 28px);
+      bottom: clamp(12px, 2vh, 22px);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      backdrop-filter: blur(10px);
+      z-index: 30;
+      pointer-events: auto;
+      cursor: default;
+      opacity: 0.62;
+      transition: opacity 0.25s ease, border-color 0.25s ease;
+    }
+
+    .nav-dock:hover {
+      opacity: 1;
+      border-color: rgba(148, 163, 184, 0.4);
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--blue);
+    }
+
+    .nav-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+
+    .nav-counter {
+      font-size: 0.85rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      padding: 0 8px;
+      min-width: 52px;
+      text-align: center;
+    }
+
+    .nav-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(148, 163, 184, 0.22);
+      margin: 0 2px;
+    }
+
+    /* Barra de progreso ultrafina inferior */
+    .progress-track {
+      position: fixed;
+      left: 0;
+      bottom: 0;
+      width: 100vw;
+      height: 3px;
+      background: rgba(148, 163, 184, 0.12);
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 10%;
+      background: linear-gradient(90deg, var(--blue), var(--emerald));
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+    }
+
+    /* Marca de agua discreta en esquina inferior izquierda */
+    .brand-watermark {
+      position: fixed;
+      left: clamp(16px, 2.4vw, 32px);
+      bottom: clamp(16px, 2.4vh, 26px);
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: rgba(148, 163, 184, 0.45);
+      pointer-events: none;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+      animation: pulseDot 2s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.55; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.2); }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="stage"></canvas>
+
+  <!-- Controles interactivos reales de la Diapositiva 8 (índice 7, Simulador en vivo) -->
+  <div class="sim-controls-wrapper interactive-ui" id="simControls">
+    <div class="sim-grid">
+      <button type="button" class="appliance-btn" data-id="vitro" id="btn-vitro">
+        <div class="app-top">
+          <span class="app-name">🍳 Vitrocerámica</span>
+          <span class="app-pill" id="pill-vitro">OFF</span>
+        </div>
+        <div class="app-meta">
+          <span class="app-watts">1.800 W</span>
+          <span class="app-tag standard">Sin enchufe · Cuadro</span>
+        </div>
+      </button>
+
+      <button type="button" class="appliance-btn" data-id="horno" id="btn-horno">
+        <div class="app-top">
+          <span class="app-name">🔥 Horno</span>
+          <span class="app-pill" id="pill-horno">OFF</span>
+        </div>
+        <div class="app-meta">
+          <span class="app-watts">1.400 W</span>
+          <span class="app-tag standard">Sin enchufe · Cuadro</span>
+        </div>
+      </button>
+
+      <button type="button" class="appliance-btn smart on" data-id="termo" id="btn-termo">
+        <div class="app-top">
+          <span class="app-name">🚿 Termo eléctrico</span>
+          <span class="app-pill" id="pill-termo">ON</span>
+        </div>
+        <div class="app-meta">
+          <span class="app-watts">1.300 W</span>
+          <span class="app-tag">1.º · Enchufe EcoVolt</span>
+        </div>
+      </button>
+
+      <button type="button" class="appliance-btn smart on" data-id="lavadora" id="btn-lavadora">
+        <div class="app-top">
+          <span class="app-name">🫧 Lavadora</span>
+          <span class="app-pill" id="pill-lavadora">ON</span>
+        </div>
+        <div class="app-meta">
+          <span class="app-watts">950 W</span>
+          <span class="app-tag">2.º · Enchufe EcoVolt</span>
+        </div>
+      </button>
+
+      <button type="button" class="appliance-btn smart on" data-id="radiador" id="btn-radiador">
+        <div class="app-top">
+          <span class="app-name">🌡️ Radiadores</span>
+          <span class="app-pill" id="pill-radiador">ON</span>
+        </div>
+        <div class="app-meta">
+          <span class="app-watts">1.100 W</span>
+          <span class="app-tag">3.º · Enchufe EcoVolt</span>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <div class="brand-watermark">
+    <span class="brand-dot"></span>
+    <span>EQUIPO ARGO · ECOVOLT</span>
+  </div>
+
+  <nav class="nav-dock interactive-ui" aria-label="Controles de presentación">
+    <button type="button" class="nav-btn" id="btnPrev" title="Anterior (Flecha Izquierda)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <span class="nav-counter" id="navCounter">1 / 10</span>
+    <button type="button" class="nav-btn" id="btnNext" title="Siguiente (Flecha Derecha / Espacio / Clic)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <span class="nav-sep"></span>
+    <button type="button" class="nav-btn" id="btnFullscreen" title="Pantalla Completa (F)">
+      <svg id="fsIconExpand" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      <svg id="fsIconCompress" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+    </button>
+  </nav>
+
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================
+      // PALETA Y METADATOS DE LAS 10 DIAPOSITIVAS
+      // =========================================================
+      const COLORS = {
+        bg: '#0F172A',
+        bgPanel: '#1E293B',
+        border: 'rgba(148, 163, 184, 0.25)',
+        text: '#F8FAFC',
+        muted: '#94A3B8',
+        emerald: '#10B981',
+        blue: '#38BDF8',
+        red: '#EF4444',
+        amber: '#F59E0B',
+        white: '#FFFFFF'
+      };
+
+      const SLIDES = [
+        { kicker: '01 · Portada' },
+        { kicker: '02 · 250 a 300 €' },
+        { kicker: '03 · Equipo ARGO · EcoVolt' },
+        { kicker: '04 · Ahorro y Medioambiente' },
+        { kicker: '05 · Precios y cortes' },
+        { kicker: '06 · 3 funciones clave' },
+        { kicker: '07 · Sensor + Enchufes' },
+        { kicker: '08 · Simulador en vivo' },
+        { kicker: '09 · Beneficios' },
+        { kicker: '10 · Cierre' }
+      ];
+
+      const SIM_SLIDE_INDEX = 7; // Diapositiva 8 (índice 7)
+
+      const SLIDE_CHAR_ANCHORS = [
+        { x: 350, y: 572, scale: 1.15 },
+        { x: 470, y: 574, scale: 1.15 },
+        { x: 520, y: 568, scale: 1.20 },
+        { x: 800, y: 570, scale: 1.18 },
+        { x: 410, y: 574, scale: 1.12 },
+        { x: 245, y: 576, scale: 1.13 },
+        { x: 235, y: 576, scale: 1.13 },
+        { x: 205, y: 582, scale: 1.08 },
+        { x: 280, y: 573.7, scale: 1.15 },
+        { x: 670, y: 562, scale: 1.24 }
+      ];
+
+      const FALLING_BILLS = Array.from({ length: 18 }, (_, i) => ({
+        xRatio: 0.06 + ((i * 37) % 88) / 100,
+        speed: 0.14 + (i % 5) * 0.035,
+        phase: i * 0.75,
+        swayAmp: 14 + (i % 4) * 7,
+        rotSpeed: (i % 2 === 0 ? 1 : -1) * (1.2 + (i % 3) * 0.5)
+      }));
+
+      // =========================================================
+      // ESTADO GLOBAL DE LA PRESENTACIÓN
+      // =========================================================
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      const VW = 1600;
+      const VH = 900;
+
+      let currentSlide = 0;
+      let slideTime = 0;
+      let globalTime = 0;
+      let lastFrame = performance.now();
+      const roomTimes = new Array(SLIDES.length).fill(0);
+
+      const camera = {
+        x: 0,
+        startX: 0,
+        targetX: 0,
+        timer: 1,
+        duration: 1.1
+      };
+
+      const charMover = {
+        worldX: SLIDE_CHAR_ANCHORS[0].x,
+        y: SLIDE_CHAR_ANCHORS[0].y,
+        scale: SLIDE_CHAR_ANCHORS[0].scale,
+        startWorldX: SLIDE_CHAR_ANCHORS[0].x,
+        startY: SLIDE_CHAR_ANCHORS[0].y,
+        startScale: SLIDE_CHAR_ANCHORS[0].scale,
+        targetWorldX: SLIDE_CHAR_ANCHORS[0].x,
+        targetY: SLIDE_CHAR_ANCHORS[0].y,
+        targetScale: SLIDE_CHAR_ANCHORS[0].scale,
+        walkTimer: 1,
+        walkDuration: 1.1,
+        walkPhase: 0,
+        dir: 1,
+        isWalking: false
+      };
+
+      const ambientParticles = Array.from({ length: 34 }, (_, i) => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1.2 + Math.random() * 2.2,
+        vx: (Math.random() - 0.5) * 0.015,
+        vy: -0.008 - Math.random() * 0.018,
+        alpha: 0.15 + Math.random() * 0.35,
+        hue: i % 2 === 0 ? COLORS.blue : COLORS.emerald
+      }));
+
+      let burstParticles = [];
+
+      function spawnBurst(x, y, color, count = 22, speed = 220) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const spd = speed * (0.45 + Math.random() * 0.8);
+          burstParticles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            life: 0,
+            maxLife: 0.55 + Math.random() * 0.45,
+            size: 2.5 + Math.random() * 3.5,
+            color
+          });
+        }
+      }
+
+      // =========================================================
+      // ESTADO DEL SIMULADOR EN VIVO (DIAPOSITIVA 8 / ÍNDICE 7)
+      // Orden de auto-apagado: 1.º Termo -> 2.º Lavadora -> 3.º Radiadores
+      // Base encendida: Termo (1300) + Lavadora (950) + Radiadores (1100) = 3350 W (<= 3450 W)
+      // =========================================================
+      const SIM_LIMIT = 3450;
+      const AUTO_CUT_ORDER = ['termo', 'lavadora', 'radiador'];
+      const AUTO_CUT_LABELS = {
+        termo: 'Termo eléctrico',
+        lavadora: 'Lavadora',
+        radiador: 'Radiadores'
+      };
+
+      const sim = {
+        appliances: {
+          vitro:    { name: 'Vitrocerámica',   watts: 1800, on: false, smart: false, autoCut: false },
+          horno:    { name: 'Horno',           watts: 1400, on: false, smart: false, autoCut: false },
+          termo:    { name: 'Termo eléctrico', watts: 1300, on: true,  smart: true,  autoCut: false },
+          lavadora: { name: 'Lavadora',        watts: 950,  on: true,  smart: true,  autoCut: false },
+          radiador: { name: 'Radiadores',      watts: 1100, on: true,  smart: true,  autoCut: false }
+        },
+        displayedWatts: 3350,
+        status: 'safe',
+        overloadTimer: 0,
+        radioPulse: 0,
+        savedBannerTimer: 0,
+        lastCutName: '',
+        wavePhase: 0,
+        celebrateTimer: 0
+      };
+
+      function getRawTotalWatts() {
+        return Object.values(sim.appliances).reduce((acc, a) => acc + (a.on ? a.watts : 0), 0);
+      }
+
+      function syncSimUI() {
+        for (const [id, app] of Object.entries(sim.appliances)) {
+          const btn = document.getElementById(`btn-${id}`);
+          const pill = document.getElementById(`pill-${id}`);
+          if (!btn || !pill) continue;
+          btn.classList.toggle('on', app.on);
+          btn.classList.toggle('auto-cut', !app.on && app.autoCut);
+          if (app.on) {
+            pill.textContent = 'ON';
+          } else if (app.autoCut) {
+            pill.textContent = 'PAUSA AUTO';
+          } else {
+            pill.textContent = 'OFF';
+          }
+        }
+      }
+
+      function toggleAppliance(id) {
+        const app = sim.appliances[id];
+        if (!app) return;
+        app.on = !app.on;
+        app.autoCut = false;
+
+        const total = getRawTotalWatts();
+        if (total > SIM_LIMIT) {
+          sim.status = 'alert';
+          sim.overloadTimer = 0;
+        } else {
+          sim.status = 'safe';
+          sim.overloadTimer = 0;
+        }
+        syncSimUI();
+      }
+
+      function resetSimulator() {
+        sim.appliances.vitro.on = false;
+        sim.appliances.horno.on = false;
+        sim.appliances.termo.on = true;
+        sim.appliances.lavadora.on = true;
+        sim.appliances.radiador.on = true;
+        for (const a of Object.values(sim.appliances)) a.autoCut = false;
+        sim.displayedWatts = 3350;
+        sim.status = 'safe';
+        sim.overloadTimer = 0;
+        sim.radioPulse = 0;
+        sim.savedBannerTimer = 0;
+        sim.celebrateTimer = 0;
+        sim.lastCutName = '';
+        syncSimUI();
+      }
+
+      function updateSimulator(dt) {
+        const targetWatts = getRawTotalWatts();
+        sim.displayedWatts += (targetWatts - sim.displayedWatts) * Math.min(1, dt * 10);
+        sim.wavePhase += dt * 14;
+
+        if (sim.radioPulse > 0) sim.radioPulse = Math.max(0, sim.radioPulse - dt * 1.15);
+        if (sim.savedBannerTimer > 0) sim.savedBannerTimer = Math.max(0, sim.savedBannerTimer - dt);
+        if (sim.celebrateTimer > 0) sim.celebrateTimer = Math.max(0, sim.celebrateTimer - dt);
+
+        if (targetWatts > SIM_LIMIT) {
+          if (sim.status !== 'alert') {
+            sim.status = 'alert';
+            sim.overloadTimer = 0;
+          }
+          if (sim.status === 'alert') {
+            sim.overloadTimer += dt;
+            if (sim.overloadTimer >= 0.42) {
+              const cutNames = [];
+              let current = targetWatts;
+
+              // Orden estricto: 1.º termo, 2.º lavadora, 3.º radiadores
+              for (const key of AUTO_CUT_ORDER) {
+                if (current <= SIM_LIMIT) break;
+                if (sim.appliances[key].on) {
+                  sim.appliances[key].on = false;
+                  sim.appliances[key].autoCut = true;
+                  cutNames.push(AUTO_CUT_LABELS[key]);
+                  current -= sim.appliances[key].watts;
+                }
+              }
+
+              if (cutNames.length > 0) {
+                sim.radioPulse = 1;
+                sim.lastCutName = cutNames.join(' → ');
+                sim.status = 'saved';
+                sim.savedBannerTimer = 4.5;
+                sim.celebrateTimer = 3.2;
+                spawnBurst(SIM_SLIDE_INDEX * VW + 205, 430, COLORS.emerald, 28, 250);
+                syncSimUI();
+              }
+            }
+          }
+        } else {
+          if (sim.status === 'alert') {
+            sim.status = 'safe';
+            sim.overloadTimer = 0;
+          }
+        }
+      }
+
+      // =========================================================
+      // NAVEGACIÓN Y CONTROLES
+      // =========================================================
+      const simControls = document.getElementById('simControls');
+      const btnPrev = document.getElementById('btnPrev');
+      const btnNext = document.getElementById('btnNext');
+      const navCounter = document.getElementById('navCounter');
+      const progressFill = document.getElementById('progressFill');
+      const btnFullscreen = document.getElementById('btnFullscreen');
+      const fsIconExpand = document.getElementById('fsIconExpand');
+      const fsIconCompress = document.getElementById('fsIconCompress');
+
+      function goToSlide(index) {
+        const clamped = Math.max(0, Math.min(SLIDES.length - 1, index));
+        if (clamped === currentSlide) return;
+        const deltaSlides = Math.abs(clamped - currentSlide);
+        currentSlide = clamped;
+        slideTime = 0;
+        roomTimes[clamped] = 0;
+        burstParticles = [];
+
+        const duration = Math.min(1.5, 1.0 + (deltaSlides - 1) * 0.22);
+
+        camera.startX = camera.x;
+        camera.targetX = clamped * VW;
+        camera.timer = 0;
+        camera.duration = duration;
+
+        const target = SLIDE_CHAR_ANCHORS[clamped];
+        charMover.startWorldX = charMover.worldX;
+        charMover.startY = charMover.y;
+        charMover.startScale = charMover.scale;
+        charMover.targetWorldX = clamped * VW + target.x;
+        charMover.targetY = target.y;
+        charMover.targetScale = target.scale;
+        charMover.walkDuration = duration;
+        charMover.walkTimer = 0;
+        charMover.walkPhase = 0;
+        charMover.dir = (charMover.targetWorldX >= charMover.startWorldX) ? 1 : -1;
+        charMover.isWalking = Math.abs(charMover.targetWorldX - charMover.startWorldX) > 4;
+
+        if (currentSlide === SIM_SLIDE_INDEX) {
+          resetSimulator();
+        }
+        updateUI();
+      }
+
+      function nextSlide() {
+        if (currentSlide < SLIDES.length - 1) goToSlide(currentSlide + 1);
+      }
+
+      function prevSlide() {
+        if (currentSlide > 0) goToSlide(currentSlide - 1);
+      }
+
+      function updateUI() {
+        simControls.classList.toggle('active', currentSlide === SIM_SLIDE_INDEX);
+        btnPrev.disabled = currentSlide === 0;
+        btnNext.disabled = currentSlide === SLIDES.length - 1;
+        navCounter.textContent = `${currentSlide + 1} / ${SLIDES.length}`;
+        progressFill.style.width = `${((currentSlide + 1) / SLIDES.length) * 100}%`;
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      document.addEventListener('fullscreenchange', () => {
+        const isFs = !!document.fullscreenElement;
+        fsIconExpand.style.display = isFs ? 'none' : 'block';
+        fsIconCompress.style.display = isFs ? 'block' : 'none';
+      });
+
+      btnPrev.addEventListener('click', (e) => { e.stopPropagation(); prevSlide(); btnPrev.blur(); });
+      btnNext.addEventListener('click', (e) => { e.stopPropagation(); nextSlide(); btnNext.blur(); });
+      btnFullscreen.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); btnFullscreen.blur(); });
+
+      document.querySelectorAll('.appliance-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleAppliance(btn.dataset.id);
+          btn.blur();
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('.interactive-ui')) return;
+        nextSlide();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowRight' || e.code === 'Space' || e.code === 'PageDown') {
+          e.preventDefault();
+          nextSlide();
+        } else if (e.code === 'ArrowLeft' || e.code === 'PageUp') {
+          e.preventDefault();
+          prevSlide();
+        } else if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          toggleFullscreen();
+        }
+      });
+
+      // =========================================================
+      // UTILIDADES DE DIBUJO EN CANVAS (1600 x 900 POR SALA)
+      // =========================================================
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        canvas.style.width = `${window.innerWidth}px`;
+        canvas.style.height = `${window.innerHeight}px`;
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function roundRectPath(c, x, y, w, h, r) {
+        const rad = Math.min(r, w / 2, h / 2);
+        c.beginPath();
+        c.moveTo(x + rad, y);
+        c.arcTo(x + w, y, x + w, y + h, rad);
+        c.arcTo(x + w, y + h, x, y + h, rad);
+        c.arcTo(x, y + h, x, y, rad);
+        c.arcTo(x, y, x + w, y, rad);
+        c.closePath();
+      }
+
+      function fillRoundRect(c, x, y, w, h, r, fill, stroke, lineWidth = 2) {
+        roundRectPath(c, x, y, w, h, r);
+        if (fill) {
+          c.fillStyle = fill;
+          c.fill();
+        }
+        if (stroke) {
+          c.strokeStyle = stroke;
+          c.lineWidth = lineWidth;
+          c.stroke();
+        }
+      }
+
+      function wrapText(c, text, x, y, maxWidth, lineHeight) {
+        const words = text.split(' ');
+        let line = '';
+        let curY = y;
+        for (let i = 0; i < words.length; i++) {
+          const test = line ? `${line} ${words[i]}` : words[i];
+          if (c.measureText(test).width > maxWidth && line) {
+            c.fillText(line, x, curY);
+            line = words[i];
+            curY += lineHeight;
+          } else {
+            line = test;
+          }
+        }
+        if (line) c.fillText(line, x, curY);
+      }
+
+      function drawRoomTitle(c, title, opts = {}) {
+        const {
+          x = 800,
+          y = 108,
+          accent = COLORS.blue,
+          subtitle = '',
+          size = 44,
+          maxWidth = 1360,
+          lineHeight = 52
+        } = opts;
+
+        c.save();
+        c.textAlign = 'center';
+        c.fillStyle = COLORS.text;
+        c.font = `900 ${size}px Inter, Segoe UI, sans-serif`;
+
+        const words = title.split(' ');
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+          const test = cur ? `${cur} ${w}` : w;
+          if (c.measureText(test).width > maxWidth && cur) {
+            lines.push(cur);
+            cur = w;
+          } else {
+            cur = test;
+          }
+        }
+        if (cur) lines.push(cur);
+
+        lines.forEach((ln, idx) => {
+          c.fillText(ln, x, y + idx * lineHeight);
+        });
+
+        const bottomTextY = y + (lines.length - 1) * lineHeight;
+        const longestLine = lines.reduce((a, b) => (c.measureText(a).width > c.measureText(b).width ? a : b), '');
+        const tw = Math.min(620, Math.max(160, c.measureText(longestLine).width * 0.65));
+        const barGrad = c.createLinearGradient(x - tw / 2, bottomTextY + 14, x + tw / 2, bottomTextY + 14);
+        barGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        barGrad.addColorStop(0.5, accent);
+        barGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        c.strokeStyle = barGrad;
+        c.lineWidth = 3.5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(x - tw / 2, bottomTextY + 15);
+        c.lineTo(x + tw / 2, bottomTextY + 15);
+        c.stroke();
+
+        if (subtitle) {
+          c.fillStyle = COLORS.muted;
+          c.font = '500 18px Inter, sans-serif';
+          c.fillText(subtitle, x, bottomTextY + 46);
+        }
+        c.restore();
+      }
+
+      // =========================================================
+      // PROTAGONISTA: MONIGOTE ARTICULADO EXPRESIVO
+      // =========================================================
+      function drawStickFigure(c, cfg) {
+        const {
+          x = 800,
+          y = 580,
+          scale = 1,
+          t = 0,
+          pose = 'idle',
+          facing = 1,
+          lookX = 0,
+          lookY = 0,
+          flashlightLift = 1,
+          color = '#F8FAFC'
+        } = cfg;
+
+        c.save();
+        c.translate(x, y);
+        c.scale(scale, scale);
+
+        const breathe = Math.sin(t * 2.4) * 3;
+        const blinkCycle = t % 3.8;
+        const isBlinking = blinkCycle > 3.65;
+
+        if (pose !== 'sofa') {
+          c.fillStyle = 'rgba(0, 0, 0, 0.35)';
+          c.beginPath();
+          c.ellipse(0, 125, 48, 10, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        let hipX = 0, hipY = 12 + breathe * 0.35;
+        let shoulderX = 0, shoulderY = -72 + breathe;
+        let headX = 0, headY = -124 + breathe * 1.15;
+
+        let lFoot = { x: -26, y: 122, dir: -1 }, rFoot = { x: 26, y: 122, dir: 1 };
+        let lKnee = { x: -16, y: 68 }, rKnee = { x: 16, y: 68 };
+        let lElbow = { x: -38, y: -32 }, lHand = { x: -46, y: 12 };
+        let rElbow = { x: 38, y: -32 }, rHand = { x: 46, y: 12 };
+        let expression = 'happy';
+
+        if (pose === 'idle') {
+          lHand.y += Math.sin(t * 2.4 + 0.5) * 4;
+          rHand.y += Math.sin(t * 2.4 + 1.0) * 4;
+        } else if (pose === 'walk') {
+          const dir = facing === -1 ? -1 : 1;
+          const p = t;
+          const stride = Math.sin(p);
+          const liftL = Math.max(0, -Math.cos(p)) * 18;
+          const liftR = Math.max(0, Math.cos(p)) * 18;
+          const bounce = -Math.abs(Math.sin(p)) * 7.5;
+          const lean = 0.08 * dir * Math.cos(p);
+
+          hipX = dir * Math.sin(p) * 3;
+          hipY += bounce * 0.55;
+          shoulderX = hipX + dir * 7 + Math.sin(lean) * 18;
+          shoulderY += bounce;
+          headX = shoulderX + dir * 3;
+          headY += bounce * 1.1;
+
+          lFoot = { x: hipX - stride * 34 * dir, y: 122 - liftL, dir };
+          rFoot = { x: hipX + stride * 34 * dir, y: 122 - liftR, dir };
+
+          lKnee = {
+            x: (hipX + lFoot.x) * 0.5 + dir * (11 + Math.max(0, -stride) * 10),
+            y: 66 - liftL * 0.42 + bounce * 0.35
+          };
+          rKnee = {
+            x: (hipX + rFoot.x) * 0.5 + dir * (11 + Math.max(0, stride) * 10),
+            y: 66 - liftR * 0.42 + bounce * 0.35
+          };
+
+          lElbow = { x: shoulderX + stride * 18 * dir - 8 * dir, y: shoulderY + 38 + bounce };
+          lHand = { x: shoulderX + stride * 36 * dir, y: shoulderY + 76 + bounce };
+          rElbow = { x: shoulderX - stride * 18 * dir - 8 * dir, y: shoulderY + 38 + bounce };
+          rHand = { x: shoulderX - stride * 36 * dir, y: shoulderY + 76 + bounce };
+          expression = 'happy';
+        } else if (pose === 'wave') {
+          lElbow = { x: -38, y: -32 }; lHand = { x: -44, y: 10 };
+          rElbow = { x: 46, y: -64 }; rHand = { x: 66 + Math.sin(t * 5.5) * 14, y: -116 };
+          expression = 'proud';
+        } else if (pose === 'catch_bills') {
+          const hop = -Math.abs(Math.sin(t * 4.6)) * 22;
+          hipY += hop;
+          shoulderY += hop;
+          headY += hop;
+          lKnee.y += hop * 0.55;
+          rKnee.y += hop * 0.55;
+          lFoot.y += Math.min(0, hop * 0.2);
+          rFoot.y += Math.min(0, hop * 0.2);
+
+          lElbow = { x: -50, y: shoulderY - 34 + Math.sin(t * 7) * 8 };
+          lHand = { x: -64, y: shoulderY - 76 + Math.cos(t * 7) * 10 };
+          rElbow = { x: 50, y: shoulderY - 36 + Math.cos(t * 7) * 8 };
+          rHand = { x: 66, y: shoulderY - 82 + Math.sin(t * 7) * 10 };
+          expression = 'worried';
+        } else if (pose === 'point_right') {
+          const pulseArm = Math.sin(t * 3.4) * 5;
+          lElbow = { x: -38, y: -28 }; lHand = { x: -34, y: 12 };
+          rElbow = { x: 56, y: -56 }; rHand = { x: 108 + pulseArm, y: -66 };
+          expression = 'proud';
+        } else if (pose === 'undecided') {
+          const sway = Math.sin(t * 2.5) * 6;
+          hipX += sway * 0.35;
+          shoulderX += sway * 0.65;
+          headX += sway;
+          lElbow = { x: -44, y: -34 }; lHand = { x: -56, y: 4 + Math.sin(t * 3) * 4 };
+          rElbow = { x: 44, y: -34 }; rHand = { x: 56, y: 4 - Math.sin(t * 3) * 4 };
+          expression = 'worried';
+        } else if (pose === 'check_watch') {
+          lElbow = { x: -34, y: -32 }; lHand = { x: -26, y: 8 };
+          rElbow = { x: 24, y: -34 }; rHand = { x: -16, y: -26 };
+          headX += 4;
+          expression = 'worried';
+        } else if (pose === 'chin_flashlight') {
+          const lift = Math.max(0, Math.min(1, flashlightLift));
+          const easeLift = 1 - Math.pow(1 - lift, 3);
+          lElbow = { x: -34, y: -30 };
+          lHand = { x: -38, y: 12 };
+          rElbow = { x: 34 - easeLift * 10, y: -32 - easeLift * 24 };
+          rHand = {
+            x: 42 - easeLift * 42,
+            y: 12 - easeLift * 90
+          };
+          expression = 'surprised';
+        } else if (pose === 'install') {
+          const reach = Math.sin(t * 2.2) * 3;
+          shoulderX = 8;
+          headX = 10;
+          lElbow = { x: -28, y: -30 }; lHand = { x: -34, y: 10 };
+          rElbow = { x: 52, y: -68 + reach }; rHand = { x: 94, y: -92 + reach };
+          expression = 'happy';
+        } else if (pose === 'alert') {
+          const shake = Math.sin(t * 28) * 3;
+          headX += shake;
+          lElbow = { x: -44, y: -54 }; lHand = { x: -36, y: -98 };
+          rElbow = { x: 44, y: -54 }; rHand = { x: 36, y: -98 };
+          expression = 'surprised';
+        } else if (pose === 'celebrate') {
+          const jump = Math.abs(Math.sin(t * 5.2)) * -18;
+          hipY += jump; shoulderY += jump; headY += jump;
+          lKnee.y += jump * 0.5; rKnee.y += jump * 0.5;
+          lElbow = { x: -48, y: -98 + jump }; lHand = { x: -64, y: -145 + jump + Math.sin(t * 8) * 6 };
+          rElbow = { x: 48, y: -98 + jump }; rHand = { x: 64, y: -145 + jump - Math.sin(t * 8) * 6 };
+          expression = 'proud';
+        } else if (pose === 'sofa') {
+          hipX = -4; hipY = 38 + breathe * 0.25;
+          shoulderX = -10; shoulderY = -44 + breathe * 0.7;
+          headX = -8; headY = -94 + breathe * 0.9;
+          lKnee = { x: 34, y: 58 }; lFoot = { x: 42, y: 122, dir: 1 };
+          rKnee = { x: 48, y: 64 }; rFoot = { x: 60, y: 122, dir: 1 };
+          lElbow = { x: -36, y: -14 }; lHand = { x: -16, y: 16 };
+          rElbow = { x: 24, y: -12 }; rHand = { x: 52, y: -22 + Math.sin(t * 2) * 3 };
+          expression = 'relaxed';
+        } else if (pose === 'confident') {
+          lElbow = { x: -44, y: -36 }; lHand = { x: -16, y: 2 };
+          rElbow = { x: 48, y: -58 }; rHand = { x: 86, y: -74 + Math.sin(t * 2.5) * 5 };
+          expression = 'proud';
+        } else if (pose === 'thumbsup') {
+          const wave = Math.sin(t * 3) * 4;
+          lElbow = { x: -46, y: -44 }; lHand = { x: -66, y: -76 + wave };
+          rElbow = { x: 48, y: -52 }; rHand = { x: 88, y: -78 - wave };
+          expression = 'proud';
+        }
+
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+
+        c.strokeStyle = color;
+        c.lineWidth = 9;
+        c.beginPath();
+        c.moveTo(hipX, hipY); c.lineTo(lKnee.x, lKnee.y); c.lineTo(lFoot.x, lFoot.y);
+        c.moveTo(hipX, hipY); c.lineTo(rKnee.x, rKnee.y); c.lineTo(rFoot.x, rFoot.y);
+        c.stroke();
+
+        c.lineWidth = 8;
+        c.beginPath();
+        c.moveTo(lFoot.x, lFoot.y); c.lineTo(lFoot.x + (lFoot.dir || -1) * 14, lFoot.y + 2);
+        c.moveTo(rFoot.x, rFoot.y); c.lineTo(rFoot.x + (rFoot.dir || 1) * 14, rFoot.y + 2);
+        c.stroke();
+
+        c.lineWidth = 11;
+        c.beginPath();
+        c.moveTo(hipX, hipY);
+        c.lineTo(shoulderX, shoulderY);
+        c.stroke();
+
+        c.strokeStyle = color;
+        c.lineWidth = 8.5;
+        c.beginPath();
+        c.moveTo(shoulderX, shoulderY + 4); c.lineTo(lElbow.x, lElbow.y); c.lineTo(lHand.x, lHand.y);
+        c.moveTo(shoulderX, shoulderY + 4); c.lineTo(rElbow.x, rElbow.y); c.lineTo(rHand.x, rHand.y);
+        c.stroke();
+
+        if (pose === 'check_watch') {
+          c.fillStyle = COLORS.blue;
+          c.beginPath();
+          c.arc(lHand.x, lHand.y, 6, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        c.fillStyle = color;
+        c.beginPath();
+        c.arc(lHand.x, lHand.y, 7.5, 0, Math.PI * 2);
+        c.arc(rHand.x, rHand.y, 7.5, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#0F172A';
+        c.strokeStyle = color;
+        c.lineWidth = 6.5;
+        c.beginPath();
+        c.arc(headX, headY, 34, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+
+        const eyeBaseX = headX + facing * 6;
+        const eyeY = headY - 4;
+        const eyeSep = 12;
+
+        if (isBlinking) {
+          c.strokeStyle = color;
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(eyeBaseX - eyeSep - 5, eyeY);
+          c.lineTo(eyeBaseX - eyeSep + 5, eyeY);
+          c.moveTo(eyeBaseX + eyeSep - 5, eyeY);
+          c.lineTo(eyeBaseX + eyeSep + 5, eyeY);
+          c.stroke();
+        } else {
+          c.fillStyle = '#FFFFFF';
+          c.beginPath();
+          c.ellipse(eyeBaseX - eyeSep, eyeY, 6.2, 7.8, 0, 0, Math.PI * 2);
+          c.ellipse(eyeBaseX + eyeSep, eyeY, 6.2, 7.8, 0, 0, Math.PI * 2);
+          c.fill();
+
+          const px = Math.max(-2.5, Math.min(2.5, lookX * 2.5));
+          const py = Math.max(-2.5, Math.min(2.5, lookY * 2.5));
+          c.fillStyle = '#0F172A';
+          c.beginPath();
+          c.arc(eyeBaseX - eyeSep + px, eyeY + py, 3.1, 0, Math.PI * 2);
+          c.arc(eyeBaseX + eyeSep + px, eyeY + py, 3.1, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        if (expression === 'frustrated' || expression === 'worried') {
+          c.strokeStyle = expression === 'frustrated' ? COLORS.red : '#CBD5E1';
+          c.lineWidth = 2.6;
+          c.beginPath();
+          c.moveTo(eyeBaseX - eyeSep - 6, eyeY - 12);
+          c.lineTo(eyeBaseX - eyeSep + 5, eyeY - 9);
+          c.moveTo(eyeBaseX + eyeSep + 6, eyeY - 12);
+          c.lineTo(eyeBaseX + eyeSep - 5, eyeY - 9);
+          c.stroke();
+        }
+
+        const mx = eyeBaseX;
+        const my = headY + 14;
+        c.strokeStyle = color;
+        c.lineWidth = 3;
+        c.beginPath();
+        if (expression === 'happy' || expression === 'proud') {
+          c.arc(mx, my - 3, 10, 0.2, Math.PI - 0.2);
+        } else if (expression === 'relaxed') {
+          c.arc(mx, my - 2, 8, 0.25, Math.PI - 0.25);
+        } else if (expression === 'worried') {
+          c.moveTo(mx - 8, my + 3);
+          c.quadraticCurveTo(mx, my - 3, mx + 8, my + 3);
+        } else if (expression === 'surprised') {
+          c.arc(mx, my, 5, 0, Math.PI * 2);
+        } else if (expression === 'frustrated') {
+          c.moveTo(mx - 8, my + 4);
+          c.lineTo(mx + 8, my + 4);
+        }
+        c.stroke();
+
+        if (pose === 'chin_flashlight') {
+          const lift = Math.max(0, Math.min(1, flashlightLift));
+          if (lift > 0.25) {
+            const beamAlpha = Math.min(1, (lift - 0.25) / 0.45);
+            const flicker = 0.94 + 0.06 * Math.sin(t * 9);
+            c.save();
+            c.translate(rHand.x, rHand.y - 6);
+            const cone = c.createLinearGradient(0, 0, 0, -145);
+            cone.addColorStop(0, `rgba(254, 240, 138, ${0.65 * beamAlpha * flicker})`);
+            cone.addColorStop(0.55, `rgba(253, 224, 71, ${0.22 * beamAlpha * flicker})`);
+            cone.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            c.fillStyle = cone;
+            c.beginPath();
+            c.moveTo(-7, 0);
+            c.lineTo(-68, -145);
+            c.lineTo(68, -145);
+            c.lineTo(7, 0);
+            c.closePath();
+            c.fill();
+
+            fillRoundRect(c, -6, -2, 12, 24, 3, '#334155', '#94A3B8', 1.8);
+            c.fillStyle = '#FEF08A';
+            c.fillRect(-5, -5, 10, 4);
+            c.restore();
+          }
+        }
+
+        if (pose === 'sofa') {
+          c.save();
+          c.translate(rHand.x + 8, rHand.y - 6);
+          fillRoundRect(c, -10, -10, 22, 22, 4, '#F8FAFC', '#94A3B8', 2);
+          c.strokeStyle = '#F8FAFC';
+          c.lineWidth = 3;
+          c.beginPath();
+          c.arc(13, 0, 6, -Math.PI / 2, Math.PI / 2);
+          c.stroke();
+
+          for (let s = 0; s < 3; s++) {
+            const prog = ((t * 0.7 + s * 0.33) % 1);
+            const sy = -14 - prog * 28;
+            const sx = -4 + s * 5 + Math.sin(t * 4 + s) * 3.5;
+            c.strokeStyle = `rgba(248, 250, 252, ${(1 - prog) * 0.55})`;
+            c.lineWidth = 2.2;
+            c.beginPath();
+            c.moveTo(sx, sy + 6);
+            c.quadraticCurveTo(sx + 4, sy, sx - 2, sy - 6);
+            c.stroke();
+          }
+          c.restore();
+        }
+
+        c.restore();
+      }
+
+      // =========================================================
+      // COMPONENTES REUTILIZABLES DE ESCENA
+      // =========================================================
+      function drawElectricalPanel(c, x, y, w, h, opts = {}) {
+        const {
+          closedCover = true,
+          sparking = false,
+          hasSensor = false,
+          t = 0,
+          label = 'CONTADOR / CUADRO'
+        } = opts;
+
+        c.save();
+        c.translate(x, y);
+
+        fillRoundRect(c, 0, 0, w, h, 14, '#1E293B', '#475569', 3);
+
+        c.fillStyle = COLORS.muted;
+        c.font = '700 13px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(label, w / 2, -12);
+
+        const numBreakers = 4;
+        const bw = (w - 44) / numBreakers;
+        for (let i = 0; i < numBreakers; i++) {
+          const bx = 18 + i * (bw + 3);
+          fillRoundRect(c, bx, 38, bw - 2, 68, 4, '#334155', '#475569', 1);
+          const tripped = sparking && i === 0;
+          c.fillStyle = i === 0 ? (tripped ? COLORS.red : COLORS.blue) : '#94A3B8';
+          c.fillRect(bx + 5, tripped ? 82 : 56, bw - 12, 12);
+        }
+
+        c.fillStyle = '#CBD5E1';
+        c.font = '700 12px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('ICP', 18 + bw / 2, 124);
+
+        if (closedCover) {
+          fillRoundRect(c, 8, 10, w - 16, h - 20, 10, 'rgba(148, 163, 184, 0.14)', 'rgba(226, 232, 240, 0.42)', 2.5);
+          c.fillStyle = 'rgba(248, 250, 252, 0.72)';
+          c.font = '600 12px Inter, sans-serif';
+          c.fillText('POR FUERA · SIN OBRAS', w / 2, h - 22);
+        }
+
+        if (hasSensor) {
+          const sx = 12;
+          const sy = 50;
+          fillRoundRect(c, sx, sy, 58, 44, 9, '#0F172A', COLORS.emerald, 2.8);
+          const led = 0.55 + 0.45 * Math.sin(t * 5);
+          c.fillStyle = `rgba(16, 185, 129, ${led})`;
+          c.beginPath();
+          c.arc(sx + 44, sy + 14, 4.5, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = COLORS.text;
+          c.font = '800 9px Inter, sans-serif';
+          c.textAlign = 'left';
+          c.fillText('EcoVolt', sx + 7, sy + 28);
+        }
+
+        c.restore();
+      }
+
+      function drawApplianceCard(c, x, y, w, h, icon, name, watts, active, smart = false, autoCut = false, t = 0, customBadge = null) {
+        c.save();
+        c.translate(x, y);
+        const borderColor = autoCut ? COLORS.amber : active ? (smart ? COLORS.emerald : COLORS.blue) : 'rgba(148, 163, 184, 0.25)';
+        const bgColor = autoCut ? 'rgba(245, 158, 11, 0.14)' : active ? (smart ? 'rgba(16, 185, 129, 0.14)' : 'rgba(56, 189, 248, 0.12)') : 'rgba(30, 41, 59, 0.72)';
+        fillRoundRect(c, 0, 0, w, h, 14, bgColor, borderColor, active ? 2.5 : 1.5);
+
+        c.font = '28px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(icon, w / 2, 42);
+
+        c.fillStyle = COLORS.text;
+        c.font = '700 15px Inter, sans-serif';
+        c.fillText(name, w / 2, 68);
+
+        c.fillStyle = autoCut ? COLORS.amber : active ? borderColor : COLORS.muted;
+        c.font = '700 13px Inter, sans-serif';
+        c.fillText(autoCut ? 'PAUSA AUTO' : (active ? `${watts} · ON` : 'APAGADO'), w / 2, 90);
+
+        if (smart || customBadge) {
+          const pulse = active ? (0.6 + 0.4 * Math.sin(t * 5)) : 0.65;
+          const labelTxt = customBadge || 'ENCHUFE ECOVOLT';
+          c.font = '800 10.5px Inter, sans-serif';
+          const badgeW = Math.max(128, c.measureText(labelTxt).width + 24);
+          const badgeH = 26;
+          fillRoundRect(c, w / 2 - badgeW / 2, h - badgeH / 2, badgeW, badgeH, 999, '#0F172A', borderColor, 1.6);
+          c.fillStyle = smart ? (active ? `rgba(16, 185, 129, ${pulse})` : (autoCut ? COLORS.amber : COLORS.muted)) : COLORS.blue;
+          c.fillText(labelTxt, w / 2, h + 4);
+        }
+
+        c.restore();
+      }
+
+      // =========================================================
+      // SUELO CONTINUO
+      // =========================================================
+      function drawFloor(c, minWorldX, maxWorldX) {
+        const floorY = 714;
+        c.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        c.fillRect(minWorldX - 200, floorY, (maxWorldX - minWorldX) + 400, VH - floorY + 200);
+
+        c.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(minWorldX - 200, floorY);
+        c.lineTo(maxWorldX + 200, floorY);
+        c.stroke();
+      }
+
+      function getSlideCharacterConfig(slideIdx, t) {
+        if (slideIdx === 0) {
+          return { pose: 'wave', facing: 1, lookX: 0.4, lookY: 0 };
+        }
+        if (slideIdx === 1) {
+          return { pose: 'catch_bills', facing: 1, lookX: Math.sin(t * 4) * 0.6, lookY: -0.7 };
+        }
+        if (slideIdx === 2) {
+          return { pose: 'point_right', facing: 1, lookX: 1, lookY: -0.1 };
+        }
+        if (slideIdx === 3) {
+          const lookDir = Math.sin(t * 2.5) * 1.4;
+          const facing = lookDir >= 0 ? 1 : -1;
+          return { pose: 'undecided', facing, lookX: lookDir, lookY: 0 };
+        }
+        if (slideIdx === 4) {
+          return { pose: 'check_watch', facing: 1, lookX: -0.4, lookY: 0.4 };
+        }
+        if (slideIdx === 5) {
+          return { pose: 'confident', facing: 1, lookX: 0.9, lookY: -0.1 };
+        }
+        if (slideIdx === 6) {
+          return { pose: 'install', facing: 1, lookX: 1, lookY: -0.2 };
+        }
+        if (slideIdx === 7) {
+          let charPose = 'idle';
+          if (sim.status === 'alert') charPose = 'alert';
+          else if (sim.celebrateTimer > 0) charPose = 'celebrate';
+          return { pose: charPose, facing: 1, lookX: 1, lookY: -0.2 };
+        }
+        if (slideIdx === 8) {
+          return { pose: 'sofa', facing: 1, lookX: 0.6, lookY: -0.1 };
+        }
+        return { pose: 'thumbsup', facing: 0, lookX: 0, lookY: 0 };
+      }
+
+      function drawWorldCharacter(c) {
+        if (charMover.isWalking) {
+          drawStickFigure(c, {
+            x: charMover.worldX,
+            y: charMover.y,
+            scale: charMover.scale,
+            t: charMover.walkPhase,
+            pose: 'walk',
+            facing: charMover.dir,
+            lookX: charMover.dir,
+            lookY: 0
+          });
+        } else {
+          const cfg = getSlideCharacterConfig(currentSlide, slideTime);
+          drawStickFigure(c, {
+            ...cfg,
+            x: charMover.worldX,
+            y: charMover.y,
+            scale: charMover.scale,
+            t: slideTime
+          });
+        }
+      }
+
+      // =========================================================
+      // RENDERIZADO DE LAS 10 DIAPOSITIVAS
+      // =========================================================
+      function drawSlide0(c, t) {
+        const cx = 935;
+        const cy = 435;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 2.5);
+
+        c.save();
+        c.translate(cx, cy);
+
+        const glow = c.createRadialGradient(0, 0, 20, 0, 0, 360 + pulse * 25);
+        glow.addColorStop(0, 'rgba(56, 189, 248, 0.18)');
+        glow.addColorStop(0.55, 'rgba(16, 185, 129, 0.10)');
+        glow.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        c.fillStyle = glow;
+        c.beginPath();
+        c.arc(0, 0, 385, 0, Math.PI * 2);
+        c.fill();
+
+        fillRoundRect(c, -380, -175, 760, 350, 32, 'rgba(15, 23, 42, 0.88)', `rgba(56, 189, 248, ${0.35 + pulse * 0.25})`, 2.5);
+
+        c.textAlign = 'center';
+        c.fillStyle = COLORS.blue;
+        c.font = '800 24px Inter, sans-serif';
+        c.fillText('EQUIPO ARGO', 0, -56);
+
+        c.fillStyle = COLORS.text;
+        c.font = '900 78px Inter, Segoe UI, sans-serif';
+        c.fillText('Proyecto EcoVolt', 0, 48);
+
+        c.restore();
+      }
+
+      function drawSlide1(c, t) {
+        const dropProg = Math.min(1, t / 1.5);
+        const easeDrop = 1 - Math.pow(1 - dropProg, 3);
+
+        FALLING_BILLS.forEach((b) => {
+          const prog = ((t * b.speed + b.phase * 0.17) % 1);
+          const bx = 180 + b.xRatio * 1240 + Math.sin(t * 2.8 + b.phase) * b.swayAmp;
+          const by = 135 + prog * 560;
+          const ang = Math.sin(t * b.rotSpeed + b.phase) * 0.45;
+          const alpha = prog < 0.1 ? prog / 0.1 : (prog > 0.85 ? (1 - prog) / 0.15 : 0.85);
+
+          c.save();
+          c.translate(bx, by);
+          c.rotate(ang);
+          c.globalAlpha = Math.max(0, Math.min(0.9, alpha));
+          fillRoundRect(c, -22, -12, 44, 24, 5, 'rgba(16, 185, 129, 0.22)', COLORS.emerald, 1.8);
+          c.fillStyle = '#A7F3D0';
+          c.font = '800 13px Inter, sans-serif';
+          c.textAlign = 'center';
+          c.fillText('€', 0, 5);
+          c.restore();
+        });
+
+        drawRoomTitle(c, 'Pérdidas de 250 a 300 € al año', {
+          x: 920,
+          y: 108,
+          accent: COLORS.red,
+          size: 42
+        });
+
+        const gx = 765, gy = 235, gw = 665, gh = 435;
+        fillRoundRect(c, gx, gy, gw, gh, 22, 'rgba(30, 41, 59, 0.86)', 'rgba(239, 68, 68, 0.38)', 2.2);
+
+        c.textAlign = 'left';
+        c.fillStyle = COLORS.muted;
+        c.font = '700 14px Inter, sans-serif';
+        c.fillText('PÉRDIDAS ANUALES EN FACTURA', gx + 28, gy + 38);
+
+        c.textAlign = 'right';
+        c.fillStyle = COLORS.red;
+        c.font = '900 28px Inter, sans-serif';
+        c.fillText('250 a 300 €', gx + gw - 28, gy + 42);
+
+        const px0 = gx + 54, py0 = gy + 84, pw = gw - 86, ph = gh - 126;
+        c.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        c.lineWidth = 1;
+        for (let i = 0; i <= 3; i++) {
+          const ly = py0 + (ph / 3) * i;
+          c.beginPath(); c.moveTo(px0, ly); c.lineTo(px0 + pw, ly); c.stroke();
+        }
+
+        const pts = [
+          { x: px0, y: py0 + ph * 0.16 },
+          { x: px0 + pw * 0.34, y: py0 + ph * 0.38 },
+          { x: px0 + pw * 0.68, y: py0 + ph * 0.70 },
+          { x: px0 + pw, y: py0 + ph * 0.92 }
+        ];
+
+        const curMid1Y = pts[0].y + (pts[1].y - pts[0].y) * easeDrop;
+        const curMid2Y = pts[0].y + (pts[2].y - pts[0].y) * easeDrop;
+        const curEndY = pts[0].y + (pts[3].y - pts[0].y) * easeDrop;
+
+        c.save();
+        c.beginPath();
+        c.moveTo(pts[0].x, pts[0].y);
+        c.lineTo(pts[1].x, curMid1Y);
+        c.lineTo(pts[2].x, curMid2Y);
+        c.lineTo(pts[3].x, curEndY);
+        c.lineTo(pts[3].x, py0 + ph);
+        c.lineTo(pts[0].x, py0 + ph);
+        c.closePath();
+        c.fillStyle = 'rgba(239, 68, 68, 0.16)';
+        c.fill();
+
+        c.strokeStyle = COLORS.red;
+        c.lineWidth = 5;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        c.beginPath();
+        c.moveTo(pts[0].x, pts[0].y);
+        c.lineTo(pts[1].x, curMid1Y);
+        c.lineTo(pts[2].x, curMid2Y);
+        c.lineTo(pts[3].x, curEndY);
+        c.stroke();
+
+        c.fillStyle = COLORS.red;
+        c.beginPath();
+        c.moveTo(pts[3].x, curEndY + 12);
+        c.lineTo(pts[3].x - 12, curEndY - 6);
+        c.lineTo(pts[3].x + 12, curEndY - 6);
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
+
+      function drawSlide2(c, t) {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+        const cx = 1055;
+        const cy = 430;
+
+        c.save();
+        c.translate(cx, cy);
+
+        const aura = c.createRadialGradient(0, 0, 15, 0, 0, 295 + pulse * 24);
+        aura.addColorStop(0, 'rgba(16, 185, 129, 0.28)');
+        aura.addColorStop(0.6, 'rgba(56, 189, 248, 0.12)');
+        aura.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        c.fillStyle = aura;
+        c.beginPath();
+        c.arc(0, 0, 315, 0, Math.PI * 2);
+        c.fill();
+
+        for (let k = 0; k < 3; k++) {
+          const shift = ((t * 45 + k * 24) % 72);
+          c.strokeStyle = `rgba(16, 185, 129, ${0.75 - shift / 95})`;
+          c.lineWidth = 4;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(-375 + shift, -22);
+          c.lineTo(-357 + shift, 0);
+          c.lineTo(-375 + shift, 22);
+          c.stroke();
+        }
+
+        fillRoundRect(c, -310, -155, 620, 310, 30, 'rgba(15, 23, 42, 0.90)', COLORS.emerald, 3);
+
+        c.textAlign = 'center';
+        c.fillStyle = COLORS.emerald;
+        c.font = '800 16px Inter, sans-serif';
+        c.fillText('LA GRAN SOLUCIÓN', 0, -104);
+
+        c.fillStyle = COLORS.blue;
+        c.font = '800 24px Inter, sans-serif';
+        c.fillText('EQUIPO ARGO', 0, -56);
+
+        c.fillStyle = COLORS.text;
+        c.font = '900 58px Inter, Segoe UI, sans-serif';
+        c.fillText('EcoVolt', 0, 24);
+
+        fillRoundRect(c, -185, 62, 370, 42, 999, 'rgba(16, 185, 129, 0.16)', COLORS.emerald, 1.8);
+        c.fillStyle = COLORS.emerald;
+        c.font = '800 15px Inter, sans-serif';
+        c.fillText('Control inteligente del hogar', 0, 88);
+
+        c.restore();
+      }
+
+      function drawSlide3(c, t) {
+        drawRoomTitle(c, 'Ahorro y Medioambiente', {
+          x: 800,
+          y: 108,
+          accent: COLORS.emerald,
+          size: 44
+        });
+
+        const sway = Math.sin(t * 2.5);
+        const leftPulse = sway < 0 ? 0.85 : 0.45;
+        const rightPulse = sway >= 0 ? 0.85 : 0.45;
+
+        const lx = 215, ly = 265, cw = 370, ch = 360;
+        fillRoundRect(c, lx, ly + Math.sin(t * 2) * 4, cw, ch, 26, 'rgba(30, 41, 59, 0.84)', COLORS.amber, 2.4);
+        c.textAlign = 'center';
+        c.font = '64px Inter, sans-serif';
+        c.fillText('💶', lx + cw / 2, ly + 115);
+        c.fillStyle = COLORS.amber;
+        c.font = '900 34px Inter, sans-serif';
+        c.fillText('AHORRO', lx + cw / 2, ly + 195);
+        c.fillStyle = COLORS.muted;
+        c.font = '600 18px Inter, sans-serif';
+        wrapText(c, 'Reducir el gasto en cada factura', lx + cw / 2, ly + 245, cw - 48, 26);
+
+        const rx = 1015, ry = 265;
+        fillRoundRect(c, rx, ry + Math.cos(t * 2) * 4, cw, ch, 26, 'rgba(30, 41, 59, 0.84)', COLORS.emerald, 2.4);
+        c.font = '64px Inter, sans-serif';
+        c.fillText('🌱', rx + cw / 2, ry + 115);
+        c.fillStyle = COLORS.emerald;
+        c.font = '900 34px Inter, sans-serif';
+        c.fillText('MEDIOAMBIENTE', rx + cw / 2, ry + 195);
+        c.fillStyle = COLORS.muted;
+        c.font = '600 18px Inter, sans-serif';
+        wrapText(c, 'Uso responsable de los recursos', rx + cw / 2, ry + 245, cw - 48, 26);
+
+        c.strokeStyle = `rgba(245, 158, 11, ${leftPulse})`;
+        c.lineWidth = 4;
+        c.setLineDash([7, 7]);
+        c.beginPath();
+        c.moveTo(720, 465);
+        c.lineTo(605, 465);
+        c.stroke();
+
+        c.strokeStyle = `rgba(16, 185, 129, ${rightPulse})`;
+        c.beginPath();
+        c.moveTo(880, 465);
+        c.lineTo(995, 465);
+        c.stroke();
+        c.setLineDash([]);
+
+        const qBaseY = 278 + Math.sin(t * 3.5) * 5;
+        c.fillStyle = COLORS.text;
+        c.font = '900 34px Inter, sans-serif';
+        c.fillText('¿', 782, qBaseY);
+        c.fillText('?', 818, qBaseY - 6);
+      }
+
+      function drawSlide4(c, t) {
+        drawRoomTitle(c, 'Revisar precio de la luz', {
+          x: 410,
+          y: 108,
+          accent: COLORS.amber,
+          size: 36,
+          maxWidth: 700,
+          lineHeight: 44
+        });
+
+        const clkX = 595, clkY = 335, clkR = 66;
+        fillRoundRect(c, clkX - clkR - 16, clkY - clkR - 16, (clkR + 16) * 2, (clkR + 16) * 2, 24, 'rgba(30, 41, 59, 0.85)', COLORS.amber, 2.2);
+        c.strokeStyle = COLORS.amber;
+        c.lineWidth = 4;
+        c.beginPath();
+        c.arc(clkX, clkY, clkR - 10, 0, Math.PI * 2);
+        c.stroke();
+
+        const hAng = t * 3.2;
+        c.strokeStyle = COLORS.text;
+        c.lineWidth = 3.5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(clkX, clkY);
+        c.lineTo(clkX + Math.cos(hAng) * 38, clkY + Math.sin(hAng) * 38);
+        c.moveTo(clkX, clkY);
+        c.lineTo(clkX + Math.cos(hAng * 0.25) * 24, clkY + Math.sin(hAng * 0.25) * 24);
+        c.stroke();
+
+        c.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        c.lineWidth = 2;
+        c.setLineDash([8, 8]);
+        c.beginPath();
+        c.moveTo(800, 75);
+        c.lineTo(800, 714);
+        c.stroke();
+        c.setLineDash([]);
+
+        c.fillStyle = 'rgba(2, 6, 23, 0.94)';
+        c.fillRect(800, 0, 800, VH);
+
+        const rx = 1200, ry = 574, rScale = 1.15;
+        const glow = c.createRadialGradient(rx, ry - 95, 10, rx, ry - 70, 210);
+        glow.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
+        glow.addColorStop(0.55, 'rgba(250, 204, 21, 0.10)');
+        glow.addColorStop(1, 'rgba(2, 6, 23, 0)');
+        c.fillStyle = glow;
+        c.beginPath();
+        c.arc(rx, ry - 80, 210, 0, Math.PI * 2);
+        c.fill();
+
+        drawStickFigure(c, {
+          x: rx,
+          y: ry,
+          scale: rScale,
+          t,
+          pose: 'chin_flashlight',
+          facing: 0,
+          lookX: Math.sin(t * 0.9) * 0.25,
+          lookY: 0.1,
+          flashlightLift: 1
+        });
+
+        c.textAlign = 'center';
+        c.fillStyle = COLORS.red;
+        c.font = '900 36px Inter, sans-serif';
+        c.fillText('Corte de suministro', 1200, 125);
+
+        c.strokeStyle = COLORS.red;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(1065, 145);
+        c.lineTo(1335, 145);
+        c.stroke();
+      }
+
+      function drawSlide5(c, t) {
+        drawRoomTitle(c, 'App 100 % gratuita · Agente IA', {
+          x: 920,
+          y: 112,
+          accent: COLORS.emerald,
+          size: 44
+        });
+
+        const funcs = [
+          {
+            x: 425, y: 255, w: 325, h: 410,
+            icon: '⏰',
+            color: COLORS.blue,
+            title: 'Horas baratas',
+            tag: 'PRECIO EN TIEMPO REAL'
+          },
+          {
+            x: 780, y: 255, w: 325, h: 410,
+            icon: '📄',
+            color: COLORS.amber,
+            title: 'Analiza facturas',
+            tag: 'POTENCIA ÓPTIMA'
+          },
+          {
+            x: 1135, y: 255, w: 325, h: 410,
+            icon: '🤖',
+            color: COLORS.emerald,
+            title: 'Gestiona tu hogar',
+            tag: 'AUTO · FÁCIL'
+          }
+        ];
+
+        funcs.forEach((f, idx) => {
+          const floatY = Math.sin(t * 2.2 + idx * 1.1) * 5;
+          const cy = f.y + floatY;
+          fillRoundRect(c, f.x, cy, f.w, f.h, 24, 'rgba(30, 41, 59, 0.85)', f.color, 2.2);
+
+          const cx = f.x + f.w / 2;
+          c.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          c.beginPath();
+          c.arc(cx, cy + 125, 58, 0, Math.PI * 2);
+          c.fill();
+
+          c.textAlign = 'center';
+          c.font = '52px Inter, sans-serif';
+          c.fillText(f.icon, cx, cy + 144);
+
+          c.fillStyle = COLORS.text;
+          c.font = '900 28px Inter, sans-serif';
+          c.fillText(f.title, cx, cy + 255);
+
+          fillRoundRect(c, cx - 105, cy + 295, 210, 34, 999, 'rgba(15, 23, 42, 0.85)', f.color, 1.5);
+          c.fillStyle = f.color;
+          c.font = '800 12px Inter, sans-serif';
+          c.fillText(f.tag, cx, cy + 317);
+        });
+      }
+
+      function drawSlide6(c, t) {
+        drawRoomTitle(c, 'Sin obras · Sensor Maestro + Enchufes', {
+          x: 920,
+          y: 112,
+          accent: COLORS.emerald,
+          size: 42
+        });
+
+        const px = 425, py = 265, pw = 230, ph = 275;
+        drawElectricalPanel(c, px, py, pw, ph, {
+          closedCover: true,
+          hasSensor: true,
+          t,
+          label: 'CUADRO / CONTADOR'
+        });
+
+        fillRoundRect(c, px - 10, py + ph + 24, 250, 62, 14, 'rgba(56, 189, 248, 0.14)', COLORS.blue, 1.8);
+        c.textAlign = 'center';
+        c.fillStyle = COLORS.blue;
+        c.font = '800 16px Inter, sans-serif';
+        c.fillText('Sensor Maestro', px + 115, py + ph + 50);
+        c.fillStyle = COLORS.muted;
+        c.font = '600 13px Inter, sans-serif';
+        c.fillText('Campo magnético · Detecta vitro/horno', px + 115, py + ph + 72);
+
+        fillRoundRect(c, 745, 370, 230, 110, 18, 'rgba(16, 185, 129, 0.14)', COLORS.emerald, 2.2);
+        c.fillStyle = COLORS.emerald;
+        c.font = '800 18px Inter, sans-serif';
+        c.fillText('App EcoVolt', 860, 412);
+        c.fillStyle = COLORS.text;
+        c.font = '600 14px Inter, sans-serif';
+        c.fillText('Pausa cargas si hay pico', 860, 444);
+
+        c.save();
+        c.setLineDash([8, 8]);
+        c.lineDashOffset = -t * 36;
+        c.strokeStyle = COLORS.blue;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(px + pw, 425);
+        c.lineTo(745, 425);
+        c.stroke();
+        c.restore();
+
+        drawApplianceCard(c, 1065, 235, 375, 120, '🚿 🫧', 'Termo y Lavadora', '1.º y 2.º en pausa', true, true, false, t, 'ENCHUFE ECOVOLT');
+        drawApplianceCard(c, 1065, 435, 375, 120, '🌡️ 🔌', 'Radiadores y Regleta', '3.º · Horas valle', true, true, false, t, 'PACK DE 3 A 5 ENCHUFES');
+
+        [295, 495].forEach((ty, idx) => {
+          c.save();
+          c.setLineDash([8, 10]);
+          c.lineDashOffset = -t * 40;
+          c.strokeStyle = idx === 0 ? 'rgba(16, 185, 129, 0.65)' : 'rgba(56, 189, 248, 0.65)';
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(975, 425);
+          c.lineTo(1065, ty);
+          c.stroke();
+          c.restore();
+        });
+      }
+
+      // DIAPOSITIVA 8 (índice 7): Simulador en vivo
+      function drawSlide7(c, t) {
+        drawRoomTitle(c, 'Simulador en vivo · EcoVolt en acción', {
+          x: 865,
+          y: 112,
+          accent: COLORS.blue,
+          size: 44
+        });
+
+        const w = sim.displayedWatts;
+        const isAlert = sim.status === 'alert';
+        const isSaved = sim.status === 'saved' && sim.savedBannerTimer > 0;
+
+        const sx = 325, sy = 365;
+        fillRoundRect(c, sx - 38, sy - 30, 76, 60, 12, '#1E293B', isAlert ? COLORS.amber : COLORS.emerald, 2.5);
+        c.fillStyle = COLORS.text;
+        c.font = '800 11px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('SENSOR', sx, sy - 5);
+        c.fillStyle = isAlert ? COLORS.amber : COLORS.emerald;
+        c.fillText('MAGNÉTICO', sx, sy + 14);
+
+        if (sim.radioPulse > 0) {
+          const rp = 1 - sim.radioPulse;
+          for (let k = 0; k < 3; k++) {
+            c.strokeStyle = `rgba(16, 185, 129, ${(1 - rp) * 0.9})`;
+            c.lineWidth = 4;
+            c.beginPath();
+            c.arc(sx, sy, 45 + rp * 260 + k * 28, -0.5, 0.5);
+            c.stroke();
+          }
+          c.strokeStyle = `rgba(16, 185, 129, ${sim.radioPulse})`;
+          c.lineWidth = 4;
+          c.beginPath();
+          c.moveTo(sx + 38, sy);
+          c.lineTo(sx + 38 + rp * 420, sy + rp * 260);
+          c.stroke();
+        }
+
+        const ox = 415, oy = 215, ow = 610, oh = 350;
+        const oscBorder = isAlert ? COLORS.amber : 'rgba(56, 189, 248, 0.4)';
+        fillRoundRect(c, ox, oy, ow, oh, 20, 'rgba(15, 23, 42, 0.92)', oscBorder, 2.5);
+
+        c.fillStyle = COLORS.muted;
+        c.font = '700 15px Inter, sans-serif';
+        c.textAlign = 'left';
+        c.fillText('LECTURA DEL SENSOR MAESTRO · POTENCIA GENERAL', ox + 24, oy + 34);
+
+        const gx = ox + 22, gy = oy + 52, gw = ow - 44, gh = oh - 82;
+        fillRoundRect(c, gx, gy, gw, gh, 12, '#020617', 'rgba(148, 163, 184, 0.14)', 1);
+        c.strokeStyle = 'rgba(148, 163, 184, 0.09)';
+        c.lineWidth = 1;
+        for (let r = 1; r < 4; r++) {
+          const ly = gy + (gh / 4) * r;
+          c.beginPath(); c.moveTo(gx, ly); c.lineTo(gx + gw, ly); c.stroke();
+        }
+        for (let col = 1; col < 8; col++) {
+          const lx = gx + (gw / 8) * col;
+          c.beginPath(); c.moveTo(lx, gy); c.lineTo(lx, gy + gh); c.stroke();
+        }
+
+        const normLoad = Math.max(0.06, Math.min(1.35, w / 3600));
+        const amp = (gh * 0.40) * normLoad;
+        const waveColor = isAlert ? COLORS.amber : (w > 3000 ? COLORS.blue : COLORS.emerald);
+
+        c.save();
+        c.beginPath();
+        roundRectPath(c, gx, gy, gw, gh, 12);
+        c.clip();
+
+        c.strokeStyle = waveColor;
+        c.lineWidth = 4;
+        c.shadowColor = waveColor;
+        c.shadowBlur = 14;
+        c.beginPath();
+        const midY = gy + gh / 2;
+        for (let px = 0; px <= gw; px += 3) {
+          const angle = (px / gw) * Math.PI * 10 - sim.wavePhase;
+          const val = Math.sin(angle) + 0.08 * Math.sin(angle * 3);
+          const py = midY - val * amp;
+          if (px === 0) c.moveTo(gx + px, py);
+          else c.lineTo(gx + px, py);
+        }
+        c.stroke();
+        c.restore();
+
+        const mx = 1055, my = 215, mw = 405, mh = 350;
+        fillRoundRect(c, mx, my, mw, mh, 20, 'rgba(30, 41, 59, 0.85)', oscBorder, 2.5);
+
+        c.fillStyle = COLORS.muted;
+        c.font = '700 15px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('POTENCIA TOTAL EN VIVIENDA', mx + mw / 2, my + 38);
+
+        const shownW = Math.round(w);
+        const wTextColor = isAlert ? COLORS.amber : (shownW > SIM_LIMIT ? COLORS.red : (shownW > 3000 ? COLORS.blue : COLORS.emerald));
+        c.fillStyle = wTextColor;
+        c.font = '900 62px Inter, sans-serif';
+        c.fillText(`${shownW.toLocaleString('es-ES')} W`, mx + mw / 2, my + 114);
+
+        c.fillStyle = '#CBD5E1';
+        c.font = '600 17px Inter, sans-serif';
+        c.fillText('Potencia contratada: 3.450 W', mx + mw / 2, my + 148);
+
+        const barX = mx + 32, barY = my + 184, barW = mw - 64, barH = 32;
+        fillRoundRect(c, barX, barY, barW, barH, 999, '#0F172A');
+        const maxScale = 6600;
+        const limitPos = barX + (SIM_LIMIT / maxScale) * barW;
+        fillRoundRect(c, limitPos, barY, barX + barW - limitPos, barH, 8, 'rgba(239, 68, 68, 0.25)');
+        const curFill = Math.min(barW, (w / maxScale) * barW);
+        fillRoundRect(c, barX, barY, Math.max(12, curFill), barH, 999, wTextColor);
+
+        c.strokeStyle = COLORS.red;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(limitPos, barY - 8);
+        c.lineTo(limitPos, barY + barH + 8);
+        c.stroke();
+
+        c.fillStyle = '#FCA5A5';
+        c.font = '700 13px Inter, sans-serif';
+        c.fillText('3.450 W', limitPos, barY + barH + 26);
+
+        let badgeBg = 'rgba(16, 185, 129, 0.16)';
+        let badgeBorder = COLORS.emerald;
+        let badgeTitle = '✓ TERMO + LAVADORA + RADIADORES OK';
+        let badgeDesc = 'Activa Vitrocerámica y/o Horno para superar 3.450 W';
+
+        if (isAlert) {
+          badgeBg = 'rgba(245, 158, 11, 0.22)';
+          badgeBorder = COLORS.amber;
+          badgeTitle = '⚠ LÍMITE SUPERADO (> 3.450 W)';
+          badgeDesc = 'Cortando: 1.º Termo · 2.º Lavadora · 3.º Radiadores';
+        } else if (isSaved) {
+          badgeBg = 'rgba(16, 185, 129, 0.24)';
+          badgeBorder = COLORS.emerald;
+          badgeTitle = '⚡ ¡SALTO DE LUZ EVITADO!';
+          badgeDesc = `Pausado: ${sim.lastCutName} (≤ 3.450 W)`;
+        }
+
+        fillRoundRect(c, mx + 26, my + 252, mw - 52, 78, 14, badgeBg, badgeBorder, 2);
+        c.fillStyle = badgeBorder;
+        c.font = '800 16.5px Inter, sans-serif';
+        c.fillText(badgeTitle, mx + mw / 2, my + 284);
+        c.fillStyle = COLORS.text;
+        c.font = '500 13.5px Inter, sans-serif';
+        c.fillText(badgeDesc, mx + mw / 2, my + 310);
+      }
+
+      function drawSlide8(c, t) {
+        drawRoomTitle(c, 'Beneficios de EcoVolt', {
+          x: 990,
+          y: 112,
+          accent: COLORS.emerald,
+          size: 46
+        });
+
+        const sx = 285, sy = 602;
+        c.save();
+        c.translate(sx, sy);
+        fillRoundRect(c, -108, -72, 195, 106, 24, '#1E293B', '#475569', 2.5);
+        fillRoundRect(c, -95, 22, 192, 46, 16, '#334155', '#64748B', 2);
+        fillRoundRect(c, -118, -8, 44, 76, 16, '#334155', '#64748B', 2);
+        c.strokeStyle = '#94A3B8';
+        c.lineWidth = 6;
+        c.beginPath();
+        c.moveTo(-75, 68); c.lineTo(-82, 112);
+        c.moveTo(65, 68); c.lineTo(72, 112);
+        c.stroke();
+        c.restore();
+
+        fillRoundRect(c, 155, 722, 255, 44, 999, 'rgba(16, 185, 129, 0.12)', 'rgba(16, 185, 129, 0.35)', 1.5);
+        c.fillStyle = COLORS.emerald;
+        c.font = '700 15px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('🏡 Comodidad sin cortes', 283, 750);
+
+        const cards = [
+          {
+            x: 510, y: 225, w: 465, h: 245,
+            color: COLORS.emerald,
+            icon: '⏱️',
+            badge: '< 5 MESES',
+            title: 'Amortizado en 5 meses',
+            desc: 'Recuperas la inversión con el ahorro en la factura.'
+          },
+          {
+            x: 1005, y: 225, w: 465, h: 245,
+            color: COLORS.blue,
+            icon: '📱',
+            badge: 'INTUITIVO',
+            title: 'Fácil para todos',
+            desc: 'Pisos de estudiantes y familias, jóvenes y mayores.'
+          },
+          {
+            x: 510, y: 495, w: 465, h: 255,
+            color: COLORS.emerald,
+            icon: '🌍',
+            badge: 'SOSTENIBLE',
+            title: 'Protege el planeta',
+            desc: 'Menos derroche energético y uso responsable.'
+          },
+          {
+            x: 1005, y: 495, w: 465, h: 255,
+            color: COLORS.amber,
+            icon: '🔌',
+            badge: 'SIN OBRAS',
+            title: 'Ahorro desde el día 1',
+            desc: 'Instalación rápida y comodidad intacta.'
+          }
+        ];
+
+        cards.forEach((card, i) => {
+          const floatY = Math.sin(t * 2.1 + i * 1.1) * 5;
+          const cy = card.y + floatY;
+          fillRoundRect(c, card.x, cy, card.w, card.h, 22, 'rgba(30, 41, 59, 0.82)', 'rgba(148, 163, 184, 0.25)', 2);
+
+          const pulse = 0.5 + 0.5 * Math.sin(t * 3 + i);
+          const ix = card.x + 62;
+          const iy = cy + 68;
+          c.fillStyle = card.color === COLORS.blue ? 'rgba(56, 189, 248, 0.14)' : (card.color === COLORS.amber ? 'rgba(245, 158, 11, 0.14)' : 'rgba(16, 185, 129, 0.14)');
+          c.beginPath();
+          c.arc(ix, iy, 36 + pulse * 3, 0, Math.PI * 2);
+          c.fill();
+
+          c.font = '34px Inter, sans-serif';
+          c.textAlign = 'center';
+          c.fillText(card.icon, ix, iy + 12);
+
+          c.textAlign = 'left';
+          c.font = '800 13px Inter, sans-serif';
+          const textLeftX = card.x + 114;
+          const availTextW = card.x + card.w - 28 - textLeftX;
+          const bw = Math.min(availTextW, Math.max(120, c.measureText(card.badge).width + 26));
+          fillRoundRect(c, textLeftX, cy + 28, bw, 28, 999, 'rgba(15, 23, 42, 0.82)', card.color, 1.5);
+          c.fillStyle = card.color;
+          c.fillText(card.badge, textLeftX + 12, cy + 47);
+
+          c.fillStyle = COLORS.text;
+          c.font = '800 22px Inter, sans-serif';
+          wrapText(c, card.title, textLeftX, cy + 84, availTextW, 25);
+
+          c.fillStyle = COLORS.muted;
+          c.font = '500 17px Inter, sans-serif';
+          wrapText(c, card.desc, card.x + 36, cy + 150, card.w - 72, 24);
+        });
+      }
+
+      function drawSlide9(c, t) {
+        drawRoomTitle(c, 'Con EcoVolt, devolvemos el control de la factura a las familias', {
+          x: 800,
+          y: 96,
+          accent: COLORS.emerald,
+          size: 52,
+          maxWidth: 1220,
+          lineHeight: 62
+        });
+
+        const bx = 970, by = 435;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 3.2);
+
+        const aura = c.createRadialGradient(bx, by, 15, bx, by, 175 + pulse * 30);
+        aura.addColorStop(0, 'rgba(16, 185, 129, 0.45)');
+        aura.addColorStop(0.55, 'rgba(16, 185, 129, 0.14)');
+        aura.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        c.fillStyle = aura;
+        c.beginPath();
+        c.arc(bx, by, 210, 0, Math.PI * 2);
+        c.fill();
+
+        c.save();
+        c.translate(bx, by);
+        for (let r = 0; r < 8; r++) {
+          const ang = (Math.PI * 2 * r) / 8 + t * 0.25;
+          c.strokeStyle = `rgba(16, 185, 129, ${0.35 + pulse * 0.4})`;
+          c.lineWidth = 4;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(Math.cos(ang) * 78, Math.sin(ang) * 78);
+          c.lineTo(Math.cos(ang) * (102 + pulse * 14), Math.sin(ang) * (102 + pulse * 14));
+          c.stroke();
+        }
+
+        c.fillStyle = `rgba(16, 185, 129, ${0.26 + pulse * 0.18})`;
+        c.strokeStyle = COLORS.emerald;
+        c.lineWidth = 4.5;
+        c.beginPath();
+        c.arc(0, -10, 56, Math.PI * 0.78, Math.PI * 2.22);
+        c.lineTo(24, 52);
+        c.lineTo(-24, 52);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = '#A7F3D0';
+        c.beginPath();
+        c.moveTo(4, -34);
+        c.lineTo(-14, -4);
+        c.lineTo(0, -4);
+        c.lineTo(-6, 22);
+        c.lineTo(16, -8);
+        c.lineTo(2, -8);
+        c.closePath();
+        c.fill();
+
+        fillRoundRect(c, -22, 54, 44, 24, 6, '#334155', '#94A3B8', 2);
+        c.restore();
+
+        fillRoundRect(c, 565, 755, 470, 58, 999, 'rgba(16, 185, 129, 0.12)', 'rgba(16, 185, 129, 0.4)', 2);
+        c.font = '800 22px Inter, Segoe UI, sans-serif';
+        c.textAlign = 'left';
+        const p1 = 'EcoVolt by ';
+        const p2 = 'ARGO';
+        const p3 = ' · ¿Preguntas?';
+        const totalW = c.measureText(p1).width + c.measureText(p2).width + c.measureText(p3).width;
+        const startX = 800 - totalW / 2;
+        c.fillStyle = COLORS.text;
+        c.fillText(p1, startX, 792);
+        c.fillStyle = COLORS.blue;
+        c.fillText(p2, startX + c.measureText(p1).width, 792);
+        c.fillStyle = COLORS.emerald;
+        c.fillText(p3, startX + c.measureText(p1).width + c.measureText(p2).width, 792);
+      }
+
+      // =========================================================
+      // BUCLE PRINCIPAL 60 FPS (requestAnimationFrame)
+      // =========================================================
+      function drawBackground(w, h, dt) {
+        ctx.fillStyle = COLORS.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const g1 = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.45, Math.max(w, h) * 0.65);
+        g1.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
+        g1.addColorStop(0.55, 'rgba(16, 185, 129, 0.04)');
+        g1.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = g1;
+        ctx.fillRect(0, 0, w, h);
+
+        for (const p of ambientParticles) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.y < -0.02) p.y = 1.02;
+          if (p.x < -0.02) p.x = 1.02;
+          if (p.x > 1.02) p.x = -0.02;
+
+          ctx.fillStyle = p.hue;
+          ctx.globalAlpha = p.alpha;
+          ctx.beginPath();
+          ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      const SLIDE_DRAWERS = [
+        drawSlide0, drawSlide1, drawSlide2, drawSlide3, drawSlide4,
+        drawSlide5, drawSlide6, drawSlide7, drawSlide8, drawSlide9
+      ];
+
+      function render(now) {
+        const dt = Math.min(0.05, (now - lastFrame) / 1000);
+        lastFrame = now;
+        globalTime += dt;
+        slideTime += dt;
+        roomTimes[currentSlide] = slideTime;
+
+        if (camera.timer < camera.duration) {
+          camera.timer += dt;
+          const camP = Math.min(1, camera.timer / camera.duration);
+          const camEase = camP < 0.5 ? 4 * camP * camP * camP : 1 - Math.pow(-2 * camP + 2, 3) / 2;
+          camera.x = camera.startX + (camera.targetX - camera.startX) * camEase;
+        } else {
+          camera.x = camera.targetX;
+        }
+
+        if (charMover.isWalking) {
+          charMover.walkTimer += dt;
+          charMover.walkPhase += dt * 13.5;
+          const rawP = Math.min(1, charMover.walkTimer / charMover.walkDuration);
+          const ease = rawP < 0.5 ? 4 * rawP * rawP * rawP : 1 - Math.pow(-2 * rawP + 2, 3) / 2;
+          charMover.worldX = charMover.startWorldX + (charMover.targetWorldX - charMover.startWorldX) * ease;
+          charMover.y = charMover.startY + (charMover.targetY - charMover.startY) * ease;
+          charMover.scale = charMover.startScale + (charMover.targetScale - charMover.startScale) * ease;
+          if (rawP >= 1) {
+            charMover.isWalking = false;
+          }
+        }
+
+        if (currentSlide === SIM_SLIDE_INDEX) {
+          updateSimulator(dt);
+        }
+
+        const cw = canvas.width;
+        const ch = canvas.height;
+        drawBackground(cw, ch, dt);
+
+        const scale = Math.min(cw / VW, ch / VH);
+        const offsetX = (cw - VW * scale) / 2;
+        const offsetY = (ch - VH * scale) / 2;
+
+        ctx.save();
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scale, scale);
+        ctx.translate(-camera.x, 0);
+
+        const padX = offsetX / scale + 120;
+        const minVisibleX = camera.x - padX;
+        const maxVisibleX = camera.x + VW + padX;
+
+        drawFloor(ctx, minVisibleX, maxVisibleX);
+
+        for (let r = 0; r < SLIDES.length; r++) {
+          const roomStart = r * VW;
+          const roomEnd = roomStart + VW;
+          if (roomEnd < minVisibleX || roomStart > maxVisibleX) continue;
+
+          ctx.save();
+          ctx.translate(roomStart, 0);
+          const tForRoom = (r === currentSlide) ? slideTime : roomTimes[r];
+          SLIDE_DRAWERS[r](ctx, tForRoom);
+          ctx.restore();
+        }
+
+        drawWorldCharacter(ctx);
+
+        for (let i = burstParticles.length - 1; i >= 0; i--) {
+          const bp = burstParticles[i];
+          bp.life += dt;
+          if (bp.life >= bp.maxLife) {
+            burstParticles.splice(i, 1);
+            continue;
+          }
+          bp.vy += 380 * dt;
+          bp.x += bp.vx * dt;
+          bp.y += bp.vy * dt;
+          ctx.globalAlpha = 1 - bp.life / bp.maxLife;
+          ctx.fillStyle = bp.color;
+          ctx.beginPath();
+          ctx.arc(bp.x, bp.y, bp.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+        requestAnimationFrame(render);
+      }
+
+      updateUI();
+      syncSimUI();
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>

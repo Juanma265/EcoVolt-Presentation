@@ -444,6 +444,7 @@
       ];
 
       const SIM_SLIDE_INDEX = 7; // Diapositiva 8 (índice 7)
+      const BENEFITS_SLIDE_INDEX = 8; // Diapositiva 9 (índice 8)
 
       const SLIDE_CHAR_ANCHORS = [
         { x: 350, y: 572, scale: 1.15 },
@@ -479,6 +480,15 @@
       let globalTime = 0;
       let lastFrame = performance.now();
       const roomTimes = new Array(SLIDES.length).fill(0);
+
+      // Paneles desplegables en Diapositiva 9 (índice 8): 'savings' | 'eco' | null
+      let activeBenefitPanel = null;
+      let lastBenefitHitBoxes = {
+        savingsCard: null,
+        ecoCard: null,
+        panelBox: null,
+        closeBtn: null
+      };
 
       const camera = {
         x: 0,
@@ -535,8 +545,6 @@
 
       // =========================================================
       // ESTADO DEL SIMULADOR EN VIVO (DIAPOSITIVA 8 / ÍNDICE 7)
-      // Orden de auto-apagado: 1.º Termo -> 2.º Lavadora -> 3.º Radiadores
-      // Base encendida: Termo (1300) + Lavadora (950) + Radiadores (1100) = 3350 W (<= 3450 W)
       // =========================================================
       const SIM_LIMIT = 3450;
       const AUTO_CUT_ORDER = ['termo', 'lavadora', 'radiador'];
@@ -639,7 +647,6 @@
               const cutNames = [];
               let current = targetWatts;
 
-              // Orden estricto: 1.º termo, 2.º lavadora, 3.º radiadores
               for (const key of AUTO_CUT_ORDER) {
                 if (current <= SIM_LIMIT) break;
                 if (sim.appliances[key].on) {
@@ -689,6 +696,7 @@
         slideTime = 0;
         roomTimes[clamped] = 0;
         burstParticles = [];
+        activeBenefitPanel = null;
 
         const duration = Math.min(1.5, 1.0 + (deltaSlides - 1) * 0.22);
 
@@ -758,8 +766,65 @@
         });
       });
 
+      function clientToRoomLocal(clientX, clientY, roomIndex) {
+        const cw = canvas.width;
+        const ch = canvas.height;
+        const dpr = cw / (window.innerWidth || 1);
+        const px = clientX * dpr;
+        const py = clientY * dpr;
+        const scale = Math.min(cw / VW, ch / VH);
+        const offsetX = (cw - VW * scale) / 2;
+        const offsetY = (ch - VH * scale) / 2;
+        const worldX = (px - offsetX) / scale + camera.x;
+        const worldY = (py - offsetY) / scale;
+        return {
+          x: worldX - roomIndex * VW,
+          y: worldY
+        };
+      }
+
+      function pointInBox(pt, box) {
+        if (!box) return false;
+        return pt.x >= box.x && pt.x <= box.x + box.w && pt.y >= box.y && pt.y <= box.y + box.h;
+      }
+
       document.addEventListener('click', (e) => {
         if (e.target.closest('.interactive-ui')) return;
+
+        if (currentSlide === BENEFITS_SLIDE_INDEX) {
+          const local = clientToRoomLocal(e.clientX, e.clientY, BENEFITS_SLIDE_INDEX);
+          const hb = lastBenefitHitBoxes;
+
+          if (activeBenefitPanel) {
+            if (pointInBox(local, hb.closeBtn)) {
+              activeBenefitPanel = null;
+              return;
+            }
+            if (pointInBox(local, hb.savingsCard)) {
+              activeBenefitPanel = activeBenefitPanel === 'savings' ? null : 'savings';
+              return;
+            }
+            if (pointInBox(local, hb.ecoCard)) {
+              activeBenefitPanel = activeBenefitPanel === 'eco' ? null : 'eco';
+              return;
+            }
+            if (pointInBox(local, hb.panelBox)) {
+              return;
+            }
+            activeBenefitPanel = null;
+            return;
+          }
+
+          if (pointInBox(local, hb.savingsCard)) {
+            activeBenefitPanel = 'savings';
+            return;
+          }
+          if (pointInBox(local, hb.ecoCard)) {
+            activeBenefitPanel = 'eco';
+            return;
+          }
+        }
+
         nextSlide();
       });
 
@@ -773,6 +838,8 @@
         } else if (e.key === 'f' || e.key === 'F') {
           e.preventDefault();
           toggleFullscreen();
+        } else if (e.code === 'Escape' && activeBenefitPanel) {
+          activeBenefitPanel = null;
         }
       });
 
@@ -1259,6 +1326,26 @@
           c.fillStyle = 'rgba(248, 250, 252, 0.72)';
           c.font = '600 12px Inter, sans-serif';
           c.fillText('POR FUERA · SIN OBRAS', w / 2, h - 22);
+        }
+
+        if (sparking) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 36);
+          c.save();
+          c.translate(38, 72);
+          c.strokeStyle = COLORS.amber;
+          c.lineWidth = 3.5;
+          for (let s = 0; s < 6; s++) {
+            const ang = (Math.PI * 2 * s) / 6 + t * 8;
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.lineTo(Math.cos(ang) * (16 + pulse * 14), Math.sin(ang) * (16 + pulse * 14));
+            c.stroke();
+          }
+          c.fillStyle = '#FEF08A';
+          c.beginPath();
+          c.arc(0, 0, 8 + pulse * 5, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
         }
 
         if (hasSensor) {
@@ -1821,7 +1908,6 @@
         });
       }
 
-      // DIAPOSITIVA 8 (índice 7): Simulador en vivo
       function drawSlide7(c, t) {
         drawRoomTitle(c, 'Simulador en vivo · EcoVolt en acción', {
           x: 865,
@@ -1970,6 +2056,7 @@
         c.fillText(badgeDesc, mx + mw / 2, my + 310);
       }
 
+      // DIAPOSITIVA 9 (índice 8): Beneficios + paneles interactivos al pulsar amortización o impacto ambiental
       function drawSlide8(c, t) {
         drawRoomTitle(c, 'Beneficios de EcoVolt', {
           x: 990,
@@ -2000,14 +2087,16 @@
 
         const cards = [
           {
+            id: 'savings',
             x: 510, y: 225, w: 465, h: 245,
             color: COLORS.emerald,
             icon: '⏱️',
-            badge: '< 5 MESES',
+            badge: '< 5 MESES · CLIC',
             title: 'Amortizado en 5 meses',
-            desc: 'Recuperas la inversión con el ahorro en la factura.'
+            desc: 'Pulsa para ver el ahorro anual por hogar.'
           },
           {
+            id: 'intuitive',
             x: 1005, y: 225, w: 465, h: 245,
             color: COLORS.blue,
             icon: '📱',
@@ -2016,14 +2105,17 @@
             desc: 'Pisos de estudiantes y familias, jóvenes y mayores.'
           },
           {
+            id: 'eco',
+            idPanel: 'eco',
             x: 510, y: 495, w: 465, h: 255,
             color: COLORS.emerald,
             icon: '🌍',
-            badge: 'SOSTENIBLE',
+            badge: 'IMPACTO · CLIC',
             title: 'Protege el planeta',
-            desc: 'Menos derroche energético y uso responsable.'
+            desc: 'Pulsa para ver el impacto anual en CO₂.'
           },
           {
+            id: 'no-works',
             x: 1005, y: 495, w: 465, h: 255,
             color: COLORS.amber,
             icon: '🔌',
@@ -2033,10 +2125,25 @@
           }
         ];
 
+        lastBenefitHitBoxes.savingsCard = null;
+        lastBenefitHitBoxes.ecoCard = null;
+        lastBenefitHitBoxes.panelBox = null;
+        lastBenefitHitBoxes.closeBtn = null;
+
         cards.forEach((card, i) => {
           const floatY = Math.sin(t * 2.1 + i * 1.1) * 5;
           const cy = card.y + floatY;
-          fillRoundRect(c, card.x, cy, card.w, card.h, 22, 'rgba(30, 41, 59, 0.82)', 'rgba(148, 163, 184, 0.25)', 2);
+          const isSelected = activeBenefitPanel === card.id;
+          const strokeCol = isSelected ? card.color : (card.id === 'savings' || card.id === 'eco' ? 'rgba(16, 185, 129, 0.55)' : 'rgba(148, 163, 184, 0.25)');
+          const bgCol = isSelected ? 'rgba(16, 185, 129, 0.14)' : 'rgba(30, 41, 59, 0.82)';
+
+          if (card.id === 'savings') {
+            lastBenefitHitBoxes.savingsCard = { x: card.x, y: cy, w: card.w, h: card.h };
+          } else if (card.id === 'eco') {
+            lastBenefitHitBoxes.ecoCard = { x: card.x, y: cy, w: card.w, h: card.h };
+          }
+
+          fillRoundRect(c, card.x, cy, card.w, card.h, 22, bgCol, strokeCol, isSelected ? 3 : 2);
 
           const pulse = 0.5 + 0.5 * Math.sin(t * 3 + i);
           const ix = card.x + 62;
@@ -2067,6 +2174,91 @@
           c.font = '500 17px Inter, sans-serif';
           wrapText(c, card.desc, card.x + 36, cy + 150, card.w - 72, 24);
         });
+
+        // Panel desplegable al hacer clic en recuperación (~5 meses) o impacto ambiental
+        if (activeBenefitPanel) {
+          const px = 540, py = 245, pw = 900, ph = 475;
+          lastBenefitHitBoxes.panelBox = { x: px, y: py, w: pw, h: ph };
+          lastBenefitHitBoxes.closeBtn = { x: px + pw - 64, y: py + 18, w: 42, h: 42 };
+
+          c.fillStyle = 'rgba(2, 6, 23, 0.65)';
+          c.fillRect(460, 180, 1140, 620);
+
+          fillRoundRect(c, px, py, pw, ph, 26, 'rgba(15, 23, 42, 0.97)', COLORS.emerald, 3);
+
+          // Botón cerrar (X)
+          fillRoundRect(c, lastBenefitHitBoxes.closeBtn.x, lastBenefitHitBoxes.closeBtn.y, 42, 42, 12, 'rgba(30, 41, 59, 0.9)', 'rgba(148, 163, 184, 0.35)', 1.5);
+          c.fillStyle = COLORS.text;
+          c.font = '800 18px Inter, sans-serif';
+          c.textAlign = 'center';
+          c.fillText('✕', lastBenefitHitBoxes.closeBtn.x + 21, lastBenefitHitBoxes.closeBtn.y + 27);
+
+          if (activeBenefitPanel === 'savings') {
+            c.fillStyle = COLORS.emerald;
+            c.font = '800 15px Inter, sans-serif';
+            c.fillText('RECUPERACIÓN EN TORNO A 5 MESES', px + pw / 2, py + 58);
+
+            c.fillStyle = COLORS.text;
+            c.font = '900 44px Inter, sans-serif';
+            c.fillText('Ahorro de 150 a 240 € por hogar', px + pw / 2, py + 124);
+
+            c.fillStyle = COLORS.muted;
+            c.font = '600 20px Inter, sans-serif';
+            c.fillText('Equivale a unos 12 a 20 € al mes en la factura eléctrica', px + pw / 2, py + 166);
+
+            const tiers = [
+              { label: 'Conservador (60 %)', val: '150 € / año', sub: '≈ 12,50 € / mes' },
+              { label: 'Intermedio (70 %)', val: '192,50 € / año', sub: '≈ 16 € / mes' },
+              { label: 'Optimista (80 %)', val: '240 € / año', sub: '≈ 20 € / mes' }
+            ];
+            tiers.forEach((tr, idx) => {
+              const bx = px + 42 + idx * 282;
+              const by = py + 205;
+              const bw = 252;
+              const bh = 165;
+              fillRoundRect(c, bx, by, bw, bh, 18, 'rgba(30, 41, 59, 0.88)', idx === 1 ? COLORS.blue : COLORS.emerald, 2);
+              c.fillStyle = COLORS.muted;
+              c.font = '700 14px Inter, sans-serif';
+              c.fillText(tr.label, bx + bw / 2, by + 38);
+              c.fillStyle = idx === 1 ? COLORS.blue : COLORS.emerald;
+              c.font = '900 28px Inter, sans-serif';
+              c.fillText(tr.val, bx + bw / 2, by + 88);
+              c.fillStyle = COLORS.text;
+              c.font = '600 15px Inter, sans-serif';
+              c.fillText(tr.sub, bx + bw / 2, by + 128);
+            });
+
+            c.fillStyle = '#A7F3D0';
+            c.font = '700 17px Inter, sans-serif';
+            c.fillText('Como tener una cena o plan mensual extra pagado por tu propio ahorro', px + pw / 2, py + 422);
+          } else if (activeBenefitPanel === 'eco') {
+            c.fillStyle = COLORS.emerald;
+            c.font = '800 15px Inter, sans-serif';
+            c.fillText('IMPACTO AMBIENTAL POR HOGAR', px + pw / 2, py + 58);
+
+            c.fillStyle = COLORS.text;
+            c.font = '900 42px Inter, sans-serif';
+            c.fillText('Evita alrededor de 140 kg de CO₂ al año', px + pw / 2, py + 124);
+
+            c.fillStyle = COLORS.muted;
+            c.font = '600 20px Inter, sans-serif';
+            c.fillText('Al reducir ≈ 800 kWh/año de consumo ineficiente y picos', px + pw / 2, py + 166);
+
+            fillRoundRect(c, px + 55, py + 205, pw - 110, 155, 20, 'rgba(16, 185, 129, 0.12)', COLORS.emerald, 2.2);
+            c.font = '42px Inter, sans-serif';
+            c.fillText('🚗', px + pw / 2, py + 255);
+            c.fillStyle = COLORS.text;
+            c.font = '800 24px Inter, sans-serif';
+            c.fillText('Símil: evitar ~800–1.000 km en coche de gasolina', px + pw / 2, py + 302);
+            c.fillStyle = COLORS.muted;
+            c.font = '600 17px Inter, sans-serif';
+            c.fillText('Como ahorrar un trayecto largo por carretera sin perder comodidad en casa', px + pw / 2, py + 336);
+
+            c.fillStyle = '#A7F3D0';
+            c.font = '700 17px Inter, sans-serif';
+            c.fillText('Menos emisiones y mejor aprovechamiento de las horas con energía más limpia', px + pw / 2, py + 422);
+          }
+        }
       }
 
       function drawSlide9(c, t) {
